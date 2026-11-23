@@ -1,0 +1,35 @@
+version: 2
+
+sources:
+  - name: raw_retail
+    schema: raw_retail
+    tables:
+      - name: sales
+      - name: customers
+      - name: products
+      - name: stores
+
+models:
+  - name: dim_customer
+    columns:
+      - name: customer_sk
+        tests: [not_null, unique]
+      - name: customer_id
+        tests: [not_null]
+  - name: dim_product
+    columns:
+      - name: product_id
+        tests: [not_null, unique]
+  - name: dim_store
+    columns:
+      - name: store_id
+        tests: [not_null, unique]
+  - name: fact_sales
+    columns:
+      - name: sale_id
+        tests: [not_null, unique]
+      - name: product_id
+        tests:
+          - relationships:
+              to: ref('dim_product')
+              field: product_id

@@ -1,0 +1,12 @@
+{
+  "name": "Olist Retail CSV Source",
+  "sourceDefinitionId": "778daa7c-feaf-4db6-96f3-70fd645acc77",
+  "connectionConfiguration": {
+    "dataset_name": "olist_retail_sales",
+    "format": "csv",
+    "provider": {
+      "storage": "local"
+    },
+    "url": "/local/data/raw/sales.csv"
+  }
+}

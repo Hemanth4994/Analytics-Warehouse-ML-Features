@@ -1,0 +1,58 @@
+{
+  "name": "Olist CSV -> BigQuery Raw",
+  "syncCatalog": {
+    "streams": [
+      {
+        "stream": {
+          "name": "sales"
+        },
+        "config": {
+          "syncMode": "incremental",
+          "destinationSyncMode": "append_dedup",
+          "cursorField": [
+            "sale_timestamp"
+          ],
+          "primaryKey": [
+            [
+              "sale_id"
+            ]
+          ]
+        }
+      },
+      {
+        "stream": {
+          "name": "customers"
+        },
+        "config": {
+          "syncMode": "full_refresh",
+          "destinationSyncMode": "overwrite"
+        }
+      },
+      {
+        "stream": {
+          "name": "products"
+        },
+        "config": {
+          "syncMode": "full_refresh",
+          "destinationSyncMode": "overwrite"
+        }
+      },
+      {
+        "stream": {
+          "name": "stores"
+        },
+        "config": {
+          "syncMode": "full_refresh",
+          "destinationSyncMode": "overwrite"
+        }
+      }
+    ]
+  },
+  "scheduleType": "cron",
+  "scheduleData": {
+    "cron": {
+      "cronExpression": "0 0 1 * * ?",
+      "cronTimeZone": "UTC"
+    }
+  }
+}

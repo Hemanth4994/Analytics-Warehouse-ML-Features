@@ -1,0 +1,15 @@
+{
+  "dashboard_name": "DE-04 Retail Executive Analytics & ML Feature Health",
+  "cards": [
+    {
+      "title": "Total Revenue, Margin % & Repeat Rate",
+      "query_file": "metabase/queries/executive_kpis.sql",
+      "viz": "kpi_row"
+    },
+    {
+      "title": "Revenue & Margin by Category and Region",
+      "query_file": "metabase/queries/revenue_by_category_and_region.sql",
+      "viz": "bar_chart"
+    }
+  ]
+}

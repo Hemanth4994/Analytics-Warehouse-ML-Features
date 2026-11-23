@@ -1,0 +1,58 @@
+version: 2
+
+semantic_models:
+  - name: sales_transactions
+    description: "Star-schema sales fact semantic model for reusable BI and ML metrics."
+    model: ref('fact_sales')
+    defaults:
+      agg_time_dimension: sale_date
+    entities:
+      - name: sale
+        type: primary
+        expr: sale_id
+      - name: customer
+        type: foreign
+        expr: customer_id
+      - name: product
+        type: foreign
+        expr: product_id
+      - name: store
+        type: foreign
+        expr: store_id
+    dimensions:
+      - name: sale_date
+        type: time
+        type_params:
+          time_granularity: day
+    measures:
+      - name: total_revenue
+        agg: sum
+        expr: revenue
+      - name: total_gross_margin
+        agg: sum
+        expr: gross_margin
+      - name: distinct_customers
+        agg: count_distinct
+        expr: customer_id
+      - name: total_orders
+        agg: count_distinct
+        expr: order_id
+
+metrics:
+  - name: revenue
+    label: "Total Revenue"
+    type: simple
+    type_params:
+      measure: total_revenue
+  - name: gross_margin_pct
+    label: "Gross Margin %"
+    type: ratio
+    type_params:
+      numerator: total_gross_margin
+      denominator: total_revenue
+  - name: repeat_customer_rate
+    label: "Repeat Customer Rate"
+    description: "Share of distinct customers with 2+ distinct orders."
+    type: derived
+    type_params:
+      expr: "repeat_customers / NULLIF(distinct_customers, 0)"
