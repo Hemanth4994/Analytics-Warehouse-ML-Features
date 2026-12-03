@@ -5,7 +5,12 @@ __pycache__/
 venv/
 dbt_project/target/
 dbt_warehouse/target/
+dbt_warehouse/logs/
+dbt_warehouse/.user.yml
+dbt_warehouse/*.duckdb*
+dagster_home/
 data/raw/*.csv
+data/warehouse/*.duckdb*
 feature_repo/data/*.db
 feature_repo/data/*.parquet
 .DS_Store

@@ -5,6 +5,7 @@ SELECT
     customer_name,
     city,
     state,
+    zip_code_prefix,
     loyalty_tier,
     dbt_valid_from AS valid_from,
     dbt_valid_to AS valid_to,

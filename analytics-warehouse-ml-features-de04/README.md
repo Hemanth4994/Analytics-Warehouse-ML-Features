@@ -1,20 +1,33 @@
 # DE-04: Analytics Warehouse with ML Feature Platform
 
-A retail analytics warehouse and reusable ML feature platform built on an Olist-aligned dataset with Airbyte ingestion, dbt star schema + Type 2 SCD customer history, Dagster asset orchestration, a dbt semantic layer, Feast online/offline feature store, and Metabase dashboards.
+A full-scale retail analytics warehouse and reusable ML feature platform running live on the **Kaggle Brazilian E-Commerce Public Dataset by Olist** (`112,650` order items across `98,666` orders, `96,096` distinct customers, `32,951` products, and `3,095` sellers), with dbt star schema + 5-pass Type 2 SCD customer history, Dagster asset orchestration, dbt MetricFlow semantic metrics, Feast offline/online feature store, and live Metabase + PostgreSQL BI dashboards.
 
 ## Tech Stack
-- **Ingestion:** Airbyte (CSV -> BigQuery / Snowflake raw layer)
-- **Warehouse & Modeling:** BigQuery / Snowflake + dbt (Star Schema + Type 2 SCD Snapshots)
-- **Orchestration:** Dagster Software-Defined Assets & Schedules
-- **Semantic Layer:** dbt Semantic Models (`revenue`, `gross_margin_pct`, `repeat_customer_rate`)
-- **ML Feature Store:** Feast (Offline Parquet + Online SQLite/Redis)
-- **BI & Visualization:** Metabase + Docker Compose
+- **Ingestion:** Kaggle Olist CSV loader (`src/data/load_olist_data.py`) + Airbyte sync specs (`airbyte/`) + PostgreSQL `COPY` / DuckDB loader (`src/data/warehouse_loader.py`)
+- **Warehouse & Modeling:** PostgreSQL (`de04-warehouse-postgres`), embedded DuckDB, or BigQuery + dbt (`dbt_warehouse/`: `fact_sales`, `dim_customer` via Type 2 SCD `snap_customers`, `dim_product`, `dim_store`, `dim_date`, `metricflow_time_spine`)
+- **Orchestration:** Dagster Software-Defined Assets (`raw_retail_tables` → `dbt_star_schema` → `feast_ml_features`) & daily cron schedule (`dagster_project/`)
+- **Semantic Layer:** dbt MetricFlow Semantic Models (`sem_sales_metrics.yml`: `revenue`, `gross_margin_pct`, `repeat_customer_rate`)
+- **ML Feature Store:** Feast (`feature_repo/`: Offline Parquet + Online SQLite + Redis service)
+- **BI & Visualization:** Metabase (`http://localhost:3000`) + Docker Compose (`docker-compose.yml`, `metabase/queries/`)
+
+## Verified Olist Live Results
+- **Star Schema & SCD Type 2:** `112,650` `fact_sales` rows (`3,639` historical + `109,011` current SCD2 point-in-time joins), `99,075` `dim_customer` versions (`96,096` active + `2,979` historical), `32,951` `dim_product`, `3,095` `dim_store`, `616` `dim_date` — **19/19 dbt tests passing**.
+- **Executive KPIs:** `15,843,553.24` BRL total revenue (`price + freight_value`), `2,251,909.54` BRL observed freight cost, `13,591,643.70` BRL net merchandise margin after freight (`85.79%`), `3.05%` repeat customer rate (`2,913 / 95,420`).
+- **Feast ML Features:** `95,420` customer RFM rows and `32,951` product velocity rows materialized to SQLite online store (`58.25 ms` online batch lookup).
+- **Automated Tests:** `5/5` `unittest` cases passing in `1.472s`.
+
+See [docs/MODEL_DOCUMENTATION.md](docs/MODEL_DOCUMENTATION.md) for data definitions and honest freight/margin methodology, and [docs/TEST_AND_PERFORMANCE_RESULTS.md](docs/TEST_AND_PERFORMANCE_RESULTS.md) for measured runtimes and benchmarks.
 
 ## Quick Start
 ```bash
 cp .env.example .env
-make init-data        # Generate deterministic retail dataset with SCD Type 2 history
-make build-features   # Materialize Feast customer/product feature tables & semantic KPIs
-make test             # Run automated unit tests
-make up               # Launch Metabase & Redis online store via Docker Compose
+# Place Kaggle Olist CSVs in data/raw/ (gitignored)
+docker compose up -d                      # Start PostgreSQL warehouse (:5435), Metabase (:3000), Redis (:6380)
+python -m src.data.load_olist_data        # Conform Kaggle Olist CSVs with SCD2 customer history
+python -m src.data.warehouse_loader       # Load raw_retail tables into PostgreSQL
+python -m src.data.dbt_runner             # Replay 5-pass dbt snapshot + dbt run + dbt test
+python -m src.features.build_and_materialize_features  # Build Parquet + Feast apply/materialize/verify
+# Or execute the full Dagster pipeline end-to-end:
+dagster asset materialize --select "raw_retail_tables,dbt_star_schema,feast_ml_features" -m dagster_project.definitions -d .
+PYTHONPATH=. python -m unittest discover -v tests
 ```

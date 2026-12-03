@@ -10,7 +10,7 @@ test-paths: ["tests"]
 
 models:
   retail_analytics_warehouse:
-    staging:
-      +materialized: view
     marts:
+      +materialized: table
+    semantic:
       +materialized: table

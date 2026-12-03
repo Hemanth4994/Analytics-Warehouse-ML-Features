@@ -2,7 +2,13 @@ SELECT
     product_id,
     product_name,
     category,
-    CAST(unit_price AS NUMERIC) AS unit_price,
-    CAST(unit_cost AS NUMERIC) AS unit_cost,
-    ROUND((unit_price - unit_cost) / NULLIF(unit_price, 0), 4) AS standard_margin_pct
+    category_pt,
+    CAST(unit_price AS NUMERIC(12, 2)) AS unit_price,
+    CAST(unit_cost AS NUMERIC(12, 2)) AS unit_cost,
+    CAST(avg_item_price AS NUMERIC(12, 2)) AS avg_item_price,
+    CAST(weight_g AS NUMERIC(12, 1)) AS weight_g,
+    ROUND(
+        (CAST(unit_price AS NUMERIC) - CAST(unit_cost AS NUMERIC)) / NULLIF(CAST(unit_price AS NUMERIC), 0),
+        4
+    ) AS standard_margin_pct
 FROM {{ source('raw_retail', 'products') }}

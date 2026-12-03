@@ -1,6 +1,21 @@
-version: "3.9"
-
 services:
+  warehouse-postgres:
+    image: postgres:15
+    container_name: de04-warehouse-postgres
+    environment:
+      POSTGRES_DB: ${PG_DATABASE:-retail_warehouse}
+      POSTGRES_USER: ${PG_USER:-de04}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-de04_warehouse}
+    ports:
+      - "${PG_PORT:-5435}:5432"
+    volumes:
+      - warehouse_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-de04} -d ${PG_DATABASE:-retail_warehouse}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   metabase:
     image: metabase/metabase:v0.50.20
     container_name: de04-metabase
@@ -10,12 +25,16 @@ services:
       MB_DB_FILE: /metabase-data/metabase.db
     volumes:
       - metabase_data:/metabase-data
+    depends_on:
+      warehouse-postgres:
+        condition: service_healthy
 
   redis-online-store:
     image: redis:7-alpine
     container_name: de04-feast-redis
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6380}:6379"
 
 volumes:
   metabase_data:
+  warehouse_pgdata:

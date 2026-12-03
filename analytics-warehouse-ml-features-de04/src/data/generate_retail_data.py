@@ -17,10 +17,10 @@ def generate_retail_dataset(output_dir: Path, num_sales: int = 200, seed: int = 
         ("fashion", 0.45),
     ]
     stores = [
-        {"store_id": "store_sp_01", "store_name": "Sao Paulo Flagship", "region": "Southeast", "state": "SP"},
-        {"store_id": "store_rj_02", "store_name": "Rio Central Hub", "region": "Southeast", "state": "RJ"},
-        {"store_id": "store_pr_03", "store_name": "Curitiba South", "region": "South", "state": "PR"},
-        {"store_id": "store_ba_04", "store_name": "Salvador Northeast", "region": "Northeast", "state": "BA"},
+        {"store_id": "store_sp_01", "store_name": "Sao Paulo Flagship", "region": "Southeast", "state": "SP", "city": "Sao Paulo", "zip_code_prefix": "01000"},
+        {"store_id": "store_rj_02", "store_name": "Rio Central Hub", "region": "Southeast", "state": "RJ", "city": "Rio de Janeiro", "zip_code_prefix": "20000"},
+        {"store_id": "store_pr_03", "store_name": "Curitiba South", "region": "South", "state": "PR", "city": "Curitiba", "zip_code_prefix": "80000"},
+        {"store_id": "store_ba_04", "store_name": "Salvador Northeast", "region": "Northeast", "state": "BA", "city": "Salvador", "zip_code_prefix": "40000"},
     ]
 
     products = []
@@ -31,21 +31,25 @@ def generate_retail_dataset(output_dir: Path, num_sales: int = 200, seed: int = 
             "product_id": f"prod_{i:03d}",
             "product_name": f"{cat.replace('_', ' ').title()} Item {i}",
             "category": cat,
+            "category_pt": cat,
             "unit_price": list_price,
             "unit_cost": round(list_price * cost_ratio, 2),
+            "avg_item_price": list_price,
+            "weight_g": 500.0,
         })
 
     # Include two snapshots for selected customers to exercise Type 2 SCD
     customers = []
     tiers = ["Bronze", "Silver", "Gold"]
-    cities = [("Sao Paulo", "SP"), ("Rio de Janeiro", "RJ"), ("Curitiba", "PR"), ("Salvador", "BA")]
+    cities = [("Sao Paulo", "SP", "01000"), ("Rio de Janeiro", "RJ", "20000"), ("Curitiba", "PR", "80000"), ("Salvador", "BA", "40000")]
     for i in range(1, 51):
-        city, state = cities[i % len(cities)]
+        city, state, zip_prefix = cities[i % len(cities)]
         customers.append({
             "customer_id": f"cust_{i:03d}",
             "customer_name": f"Customer {i:03d}",
             "city": city,
             "state": state,
+            "zip_code_prefix": zip_prefix,
             "loyalty_tier": tiers[i % 3],
             "updated_at": "2026-10-01 00:00:00",
         })
@@ -56,6 +60,7 @@ def generate_retail_dataset(output_dir: Path, num_sales: int = 200, seed: int = 
                 "customer_name": f"Customer {i:03d}",
                 "city": "Campinas" if state == "SP" else city,
                 "state": state,
+                "zip_code_prefix": "13000" if state == "SP" else zip_prefix,
                 "loyalty_tier": "Platinum",
                 "updated_at": "2026-10-20 00:00:00",
             })
@@ -77,10 +82,12 @@ def generate_retail_dataset(output_dir: Path, num_sales: int = 200, seed: int = 
             "customer_id": cust_id,
             "product_id": prod["product_id"],
             "store_id": store["store_id"],
+            "order_status": "delivered",
             "sale_timestamp": sale_dt.isoformat(sep=" "),
             "sale_date": sale_dt.date().isoformat(),
             "quantity": qty,
             "unit_price": prod["unit_price"],
+            "freight_value": 0.0,
             "discount_rate": discount,
             "revenue": gross_amount,
             "cost": cost_amount,

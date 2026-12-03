@@ -1,26 +1,57 @@
-"""Dagster software-defined assets orchestrating Airbyte sync, dbt star schema, and Feast materialization."""
+"""Dagster software-defined assets orchestrating Olist ingestion, dbt star schema, and Feast materialization."""
+import os
 from pathlib import Path
 from dagster import asset, AssetExecutionContext
 
 from src.data.generate_retail_data import generate_retail_dataset
-from src.features.build_and_materialize_features import build_customer_and_product_features
+from src.data.load_olist_data import load_olist_dataset, REQUIRED_OLIST_FILES
+from src.data.warehouse_loader import load_raw_tables_to_postgres, load_raw_tables_to_duckdb
+from src.data.dbt_runner import run_dbt_pipeline
+from src.features.build_and_materialize_features import (
+    build_customer_and_product_features,
+    apply_materialize_and_verify_feast,
+)
 
 
-@asset(group_name="ingestion", description="Ingest raw retail CSV/Airbyte landing tables.")
+@asset(group_name="ingestion", description="Ingest Kaggle Olist CSVs (or synthetic fallback) and load raw warehouse tables.")
 def raw_retail_tables(context: AssetExecutionContext) -> dict:
-    stats = generate_retail_dataset(Path("data/raw"))
-    context.log.info(f"Ingested raw retail tables: {stats}")
-    return stats
+    raw_dir = Path("data/raw")
+    if all((raw_dir / fname).exists() for fname in REQUIRED_OLIST_FILES):
+        stats = load_olist_dataset(raw_dir)
+    else:
+        stats = generate_retail_dataset(raw_dir)
+
+    target = os.getenv("DBT_TARGET", "local")
+    if target == "duckdb":
+        wh_counts = load_raw_tables_to_duckdb(raw_dir, Path("data/warehouse/retail_warehouse.duckdb"))
+    elif target == "local":
+        wh_counts = load_raw_tables_to_postgres(raw_dir)
+    else:
+        wh_counts = {}
+
+    result = {"source_stats": stats, "warehouse_target": target, "warehouse_raw_counts": wh_counts}
+    context.log.info(f"Ingested and loaded raw retail tables: {result}")
+    return result
 
 
-@asset(deps=[raw_retail_tables], group_name="warehouse", description="Build star schema & Type 2 SCD via dbt.")
-def dbt_star_schema(context: AssetExecutionContext) -> str:
-    context.log.info("Executing dbt snapshot (snap_customers) + dbt run + dbt test")
-    return "dbt_star_schema_ready"
-
-
-@asset(deps=[dbt_star_schema], group_name="ml_features", description="Compute and materialize Feast customer & product features.")
-def feast_ml_features(context: AssetExecutionContext) -> dict:
-    summary = build_customer_and_product_features(Path("data/raw"), Path("feature_repo/data"))
-    context.log.info(f"Materialized Feast features: {summary}")
+@asset(deps=[raw_retail_tables], group_name="warehouse", description="Build star schema & Type 2 SCD via dbt snapshot + run + test.")
+def dbt_star_schema(context: AssetExecutionContext) -> dict:
+    target = os.getenv("DBT_TARGET", "local")
+    duck_path = Path("data/warehouse/retail_warehouse.duckdb") if target == "duckdb" else None
+    summary = run_dbt_pipeline(Path("dbt_warehouse"), target=target, duckdb_path=duck_path)
+    context.log.info(f"Executed dbt pipeline: {summary}")
     return summary
+
+
+@asset(deps=[dbt_star_schema], group_name="ml_features", description="Compute, materialize, and verify Feast customer & product features.")
+def feast_ml_features(context: AssetExecutionContext) -> dict:
+    feature_summary = build_customer_and_product_features(Path("data/raw"), Path("feature_repo/data"))
+    feast_verify = apply_materialize_and_verify_feast(Path("feature_repo"))
+    result = {**feature_summary, "feast_verification": {
+        "apply_sec": feast_verify["apply_sec"],
+        "materialize_sec": feast_verify["materialize_sec"],
+        "offline_sec": feast_verify["offline_sec"],
+        "online_ms": feast_verify["online_ms"],
+    }}
+    context.log.info(f"Materialized Feast features: {result}")
+    return result

@@ -1,7 +1,21 @@
 retail_analytics_warehouse:
-  target: dev
+  target: "{{ env_var('DBT_TARGET', 'local') }}"
   outputs:
-    dev:
+    local:
+      type: postgres
+      host: "{{ env_var('PG_HOST', 'localhost') }}"
+      port: "{{ env_var('PG_PORT', '5435') | as_number }}"
+      user: "{{ env_var('PG_USER', 'de04') }}"
+      password: "{{ env_var('PG_PASSWORD', 'de04_warehouse') }}"
+      dbname: "{{ env_var('PG_DATABASE', 'retail_warehouse') }}"
+      schema: "{{ env_var('PG_SCHEMA_MARTS', 'analytics_marts') }}"
+      threads: 4
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../data/warehouse/retail_warehouse.duckdb') }}"
+      schema: analytics_marts
+      threads: 4
+    bigquery:
       type: bigquery
       method: service-account
       project: "{{ env_var('GCP_PROJECT_ID', 'nexvia-de04-analytics') }}"

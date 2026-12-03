@@ -1,5 +1,13 @@
 version: 2
 
+models:
+  - name: metricflow_time_spine
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        granularity: day
+
 semantic_models:
   - name: sales_transactions
     description: "Star-schema sales fact semantic model for reusable BI and ML metrics."
@@ -10,6 +18,9 @@ semantic_models:
       - name: sale
         type: primary
         expr: sale_id
+      - name: order
+        type: unique
+        expr: order_id
       - name: customer
         type: foreign
         expr: customer_id
@@ -24,35 +35,61 @@ semantic_models:
         type: time
         type_params:
           time_granularity: day
+      - name: order_status
+        type: categorical
     measures:
       - name: total_revenue
         agg: sum
         expr: revenue
+      - name: total_freight_cost
+        agg: sum
+        expr: cost
       - name: total_gross_margin
+        description: "Net merchandise value after freight (price) for Olist; revenue minus wholesale cost for synthetic."
         agg: sum
         expr: gross_margin
       - name: distinct_customers
         agg: count_distinct
         expr: customer_id
+      - name: repeat_customers
+        agg: count_distinct
+        expr: "CASE WHEN is_repeat_customer THEN customer_id ELSE NULL END"
       - name: total_orders
         agg: count_distinct
         expr: order_id
 
 metrics:
   - name: revenue
-    label: "Total Revenue"
+    label: "Total Revenue (GMV)"
     type: simple
     type_params:
       measure: total_revenue
+  - name: gross_margin
+    label: "Net Merchandise Margin After Freight"
+    type: simple
+    type_params:
+      measure: total_gross_margin
+  - name: distinct_customers
+    label: "Distinct Customers"
+    type: simple
+    type_params:
+      measure: distinct_customers
+  - name: repeat_customers
+    label: "Repeat Customers (2+ Orders)"
+    type: simple
+    type_params:
+      measure: repeat_customers
   - name: gross_margin_pct
-    label: "Gross Margin %"
+    label: "Net Margin After Freight %"
+    description: "Net merchandise value after observed freight cost divided by total revenue."
     type: ratio
     type_params:
-      numerator: total_gross_margin
-      denominator: total_revenue
+      numerator: gross_margin
+      denominator: revenue
   - name: repeat_customer_rate
     label: "Repeat Customer Rate"
     description: "Share of distinct customers with 2+ distinct orders."
-    type: derived
+    type: ratio
     type_params:
-      expr: "repeat_customers / NULLIF(distinct_customers, 0)"
+      numerator: repeat_customers
+      denominator: distinct_customers
