@@ -9,6 +9,7 @@ dbt_warehouse/logs/
 dbt_warehouse/.user.yml
 dbt_warehouse/*.duckdb*
 dagster_home/
+.dagster_home/
 data/raw/*.csv
 data/warehouse/*.duckdb*
 feature_repo/data/*.db
