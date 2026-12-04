@@ -186,9 +186,12 @@ def apply_materialize_and_verify_feast(repo_dir: Path) -> dict:
     cust_df = pd.read_parquet(repo_dir / "data" / "customer_features.parquet")
     prod_df = pd.read_parquet(repo_dir / "data" / "product_features.parquet")
 
-    # Materialize across full history up to current UTC timestamp
+    # Materialize across full history covering both current wall-clock time and max feature event timestamp
     start_dt = datetime(2016, 1, 1, tzinfo=timezone.utc)
-    end_dt = datetime.now(timezone.utc)
+    max_event_ts = pd.Timestamp(cust_df["event_timestamp"].max()).to_pydatetime()
+    if max_event_ts.tzinfo is None:
+        max_event_ts = max_event_ts.replace(tzinfo=timezone.utc)
+    end_dt = max(datetime.now(timezone.utc), max_event_ts + timedelta(days=1))
     t1 = time.perf_counter()
     store.materialize(start_date=start_dt, end_date=end_dt)
     materialize_sec = round(time.perf_counter() - t1, 3)
