@@ -15,6 +15,7 @@ from src.features.build_and_materialize_features import (
     build_type2_scd_customers,
     compute_semantic_kpis,
     build_customer_and_product_features,
+    build_features_from_warehouse,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -217,6 +218,16 @@ class TestDE04WarehouseAndFeatures(unittest.TestCase):
                 cat_sql = (ROOT / "metabase" / "queries" / "revenue_by_category_and_region.sql").read_text(encoding="utf-8")
                 cat_rows = con.execute(cat_sql).fetchall()
                 self.assertGreater(len(cat_rows), 0)
+
+            # Verify Feast feature builder reads directly from analytics_marts.fact_sales & dim_customer
+            wh_out_dir = Path(td) / "feast_from_wh"
+            wh_summary = build_features_from_warehouse(wh_out_dir, target="duckdb", duckdb_path=db_path)
+            self.assertEqual(wh_summary["source"], "dbt_duckdb")
+            self.assertEqual(wh_summary["customer_feature_rows"], 2)
+            self.assertEqual(wh_summary["product_feature_rows"], 3)
+            cust_wh = pd.read_parquet(wh_out_dir / "customer_features.parquet").set_index("customer_id")
+            self.assertEqual(int(cust_wh.loc["uniq_1", "order_count_lifetime"]), 3)
+            self.assertEqual(cust_wh.loc["uniq_1", "current_loyalty_tier"], "Gold")
 
     def test_yaml_and_json_configs_valid(self):
         for yml_path in [

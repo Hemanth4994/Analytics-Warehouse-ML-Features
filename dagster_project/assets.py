@@ -9,6 +9,7 @@ from src.data.warehouse_loader import load_raw_tables_to_postgres, load_raw_tabl
 from src.data.dbt_runner import run_dbt_pipeline
 from src.features.build_and_materialize_features import (
     build_customer_and_product_features,
+    build_features_from_warehouse,
     apply_materialize_and_verify_feast,
 )
 
@@ -43,9 +44,20 @@ def dbt_star_schema(context: AssetExecutionContext) -> dict:
     return summary
 
 
-@asset(deps=[dbt_star_schema], group_name="ml_features", description="Compute, materialize, and verify Feast customer & product features.")
+@asset(deps=[dbt_star_schema], group_name="ml_features", description="Compute Feast features from dbt fact_sales & dim_customer, materialize, and verify.")
 def feast_ml_features(context: AssetExecutionContext) -> dict:
-    feature_summary = build_customer_and_product_features(Path("data/raw"), Path("feature_repo/data"))
+    target = os.getenv("DBT_TARGET", "local")
+    out_dir = Path("feature_repo/data")
+    if target == "duckdb":
+        feature_summary = build_features_from_warehouse(
+            out_dir,
+            target="duckdb",
+            duckdb_path=Path("data/warehouse/retail_warehouse.duckdb"),
+        )
+    elif target == "local":
+        feature_summary = build_features_from_warehouse(out_dir, target="local")
+    else:
+        feature_summary = build_customer_and_product_features(Path("data/raw"), out_dir)
     feast_verify = apply_materialize_and_verify_feast(Path("feature_repo"))
     result = {**feature_summary, "feast_verification": {
         "apply_sec": feast_verify["apply_sec"],

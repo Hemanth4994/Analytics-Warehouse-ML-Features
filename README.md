@@ -9,7 +9,7 @@ A full-scale retail analytics warehouse and reusable ML feature platform running
 - **Warehouse & Modeling:** PostgreSQL (`de04-warehouse-postgres`), embedded DuckDB, or BigQuery + dbt (`dbt_warehouse/`: `fact_sales`, `dim_customer` via Type 2 SCD `snap_customers`, `dim_product`, `dim_store`, `dim_date`, `metricflow_time_spine`)
 - **Orchestration:** Dagster Software-Defined Assets (`raw_retail_tables` → `dbt_star_schema` → `feast_ml_features`) & daily cron schedule (`dagster_project/`)
 - **Semantic Layer:** dbt MetricFlow Semantic Models (`sem_sales_metrics.yml`: `revenue`, `gross_margin_pct` [merchandise share of revenue], `repeat_customer_rate`)
-- **ML Feature Store:** Feast (`feature_repo/`: Offline Parquet + Online SQLite)
+- **ML Feature Store:** Feast (`feature_repo/`: Offline Parquet sourced from dbt `fact_sales` & `dim_customer` + Online SQLite)
 - **BI & Visualization:** Metabase (`http://localhost:3000`) + Docker Compose (`docker-compose.yml`, `metabase/queries/`)
 
 ## Verified Olist Live Results
@@ -30,7 +30,7 @@ docker compose up -d                      # Start PostgreSQL warehouse (:5435) a
 python -m src.data.load_olist_data        # Conform Kaggle Olist CSVs with SCD2 customer history
 python -m src.data.warehouse_loader       # Load raw_retail tables into PostgreSQL
 python -m src.data.dbt_runner             # Replay 5-pass dbt snapshot + dbt run + dbt test
-python -m src.features.build_and_materialize_features  # Build Parquet + Feast apply/materialize/verify
+python -m src.features.build_and_materialize_features  # Build Parquet from dbt marts + Feast apply/materialize/verify
 # Or execute the full Dagster pipeline end-to-end on DuckDB:
 $env:PYTHONPATH="."; $env:DBT_TARGET="duckdb"; $env:DAGSTER_HOME="$PWD\.dagster_home"
 New-Item -ItemType Directory -Force $env:DAGSTER_HOME

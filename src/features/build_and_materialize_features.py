@@ -1,8 +1,12 @@
-"""Compute customer RFM & product velocity features, semantic KPIs, Type 2 SCD, and Feast materialization."""
+"""Compute customer RFM & product velocity features from dbt marts (or CSVs), semantic KPIs, Type 2 SCD, and Feast materialization."""
 from datetime import datetime, timedelta, timezone
+import os
 from pathlib import Path
 import time
+import duckdb
 import pandas as pd
+
+from src.data.warehouse_loader import get_postgres_connection
 
 
 def build_type2_scd_customers(customers_df: pd.DataFrame) -> pd.DataFrame:
@@ -18,10 +22,10 @@ def build_type2_scd_customers(customers_df: pd.DataFrame) -> pd.DataFrame:
 
 
 def compute_semantic_kpis(sales_df: pd.DataFrame) -> dict:
-    """Compute reusable semantic KPIs (revenue, margin %, repeat customer rate) matching sem_sales_metrics.yml."""
-    total_revenue = round(float(sales_df["revenue"].sum()), 2)
-    total_cost = round(float(sales_df["cost"].sum()), 2)
-    total_margin = round(float(sales_df["gross_margin"].sum()), 2)
+    """Compute reusable semantic KPIs (revenue, merchandise share %, repeat customer rate) matching sem_sales_metrics.yml."""
+    total_revenue = round(float(pd.to_numeric(sales_df["revenue"]).sum()), 2)
+    total_cost = round(float(pd.to_numeric(sales_df["cost"]).sum()), 2)
+    total_margin = round(float(pd.to_numeric(sales_df["gross_margin"]).sum()), 2)
     margin_pct = round(total_margin / total_revenue, 4) if total_revenue > 0 else 0.0
     orders_per_customer = sales_df.groupby("customer_id")["order_id"].nunique()
     distinct_customers = int(orders_per_customer.shape[0])
@@ -40,21 +44,27 @@ def compute_semantic_kpis(sales_df: pd.DataFrame) -> dict:
     }
 
 
-def build_customer_and_product_features(raw_dir: Path, out_dir: Path) -> dict:
-    """Build Feast offline feature Parquet tables for customer RFM and product velocity."""
+def _build_features_from_frames(
+    sales_df: pd.DataFrame,
+    current_cust: pd.DataFrame,
+    out_dir: Path,
+    source_label: str,
+) -> dict:
     out_dir.mkdir(parents=True, exist_ok=True)
-    sales = pd.read_csv(raw_dir / "sales.csv")
-    customers = pd.read_csv(raw_dir / "customers.csv")
-    scd_customers = build_type2_scd_customers(customers)
-    current_cust = scd_customers[scd_customers["is_current"]][
-        ["customer_id", "loyalty_tier", "state"]
-    ]
-
+    sales = sales_df.copy()
+    for col in ("revenue", "cost", "gross_margin", "unit_price"):
+        sales[col] = pd.to_numeric(sales[col], errors="coerce").fillna(0.0).astype(float)
+    sales["quantity"] = pd.to_numeric(sales["quantity"], errors="coerce").fillna(0).astype("int64")
     sales["sale_ts"] = pd.to_datetime(sales["sale_timestamp"])
+
     as_of_ts = sales["sale_ts"].max()
     window_start = as_of_ts - timedelta(days=30)
     sales_30d = sales[sales["sale_ts"] >= window_start]
-    event_ts_utc = pd.Timestamp(as_of_ts).tz_localize("UTC") if as_of_ts.tzinfo is None else pd.Timestamp(as_of_ts).tz_convert("UTC")
+    event_ts_utc = (
+        pd.Timestamp(as_of_ts).tz_localize("UTC")
+        if as_of_ts.tzinfo is None
+        else pd.Timestamp(as_of_ts).tz_convert("UTC")
+    )
 
     # Customer lifetime + trailing-30d RFM features
     cust_lifetime = (
@@ -81,7 +91,7 @@ def build_customer_and_product_features(raw_dir: Path, out_dir: Path) -> dict:
 
     cust_feat = (
         cust_lifetime.merge(cust_30d, on="customer_id", how="left")
-        .merge(current_cust, on="customer_id", how="left")
+        .merge(current_cust[["customer_id", "loyalty_tier", "state"]], on="customer_id", how="left")
         .rename(columns={"loyalty_tier": "current_loyalty_tier", "state": "customer_state"})
     )
     cust_feat["order_count_30d"] = cust_feat["order_count_30d"].fillna(0).astype("int64")
@@ -155,12 +165,70 @@ def build_customer_and_product_features(raw_dir: Path, out_dir: Path) -> dict:
 
     kpis = compute_semantic_kpis(sales)
     return {
+        "source": source_label,
         "format": "parquet",
         "as_of_timestamp": str(as_of_ts),
         "customer_feature_rows": int(len(cust_feat)),
         "product_feature_rows": int(len(prod_feat)),
         "kpis": kpis,
     }
+
+
+def build_customer_and_product_features(raw_dir: Path, out_dir: Path) -> dict:
+    """Build Feast offline feature Parquet tables from conformed raw CSV files."""
+    sales = pd.read_csv(raw_dir / "sales.csv")
+    customers = pd.read_csv(raw_dir / "customers.csv")
+    scd_customers = build_type2_scd_customers(customers)
+    current_cust = scd_customers[scd_customers["is_current"]][
+        ["customer_id", "loyalty_tier", "state"]
+    ]
+    return _build_features_from_frames(sales, current_cust, out_dir, "raw_csv")
+
+
+def build_features_from_warehouse(
+    out_dir: Path,
+    target: str = "local",
+    duckdb_path: Path | None = None,
+) -> dict:
+    """Build Feast offline feature Parquet tables directly from dbt marts (fact_sales + dim_customer)."""
+    sales_sql = """
+        SELECT
+            order_id,
+            customer_id,
+            product_id,
+            sale_timestamp,
+            quantity,
+            unit_price,
+            revenue,
+            cost,
+            gross_margin
+        FROM analytics_marts.fact_sales
+    """
+    cust_sql = """
+        SELECT
+            customer_id,
+            loyalty_tier,
+            state
+        FROM analytics_marts.dim_customer
+        WHERE is_current
+    """
+    if target == "duckdb":
+        db_file = duckdb_path or Path("data/warehouse/retail_warehouse.duckdb")
+        with duckdb.connect(str(db_file), read_only=True) as con:
+            sales = con.execute(sales_sql).fetchdf()
+            current_cust = con.execute(cust_sql).fetchdf()
+        return _build_features_from_frames(sales, current_cust, out_dir, "dbt_duckdb")
+
+    if target == "local":
+        with get_postgres_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(sales_sql)
+                sales = pd.DataFrame(cur.fetchall(), columns=[d[0] for d in cur.description])
+                cur.execute(cust_sql)
+                current_cust = pd.DataFrame(cur.fetchall(), columns=[d[0] for d in cur.description])
+        return _build_features_from_frames(sales, current_cust, out_dir, "dbt_postgres")
+
+    raise ValueError(f"Unsupported warehouse target for feature extraction: {target}")
 
 
 def apply_materialize_and_verify_feast(repo_dir: Path) -> dict:
@@ -196,7 +264,6 @@ def apply_materialize_and_verify_feast(repo_dir: Path) -> dict:
     store.materialize(start_date=start_dt, end_date=end_dt)
     materialize_sec = round(time.perf_counter() - t1, 3)
 
-    # Pick repeat customer and top-selling product for retrieval verification
     repeat_cust_ids = (
         cust_df.sort_values(["order_count_lifetime", "total_spend_lifetime"], ascending=False)["customer_id"]
         .head(3)
@@ -259,7 +326,17 @@ def apply_materialize_and_verify_feast(repo_dir: Path) -> dict:
 
 
 if __name__ == "__main__":
-    summary = build_customer_and_product_features(Path("data/raw"), Path("feature_repo/data"))
+    target_env = os.getenv("DBT_TARGET", "local")
+    duck_path = Path("data/warehouse/retail_warehouse.duckdb")
+    if target_env == "duckdb" and duck_path.exists():
+        summary = build_features_from_warehouse(Path("feature_repo/data"), target="duckdb", duckdb_path=duck_path)
+    elif target_env == "local":
+        try:
+            summary = build_features_from_warehouse(Path("feature_repo/data"), target="local")
+        except Exception:
+            summary = build_customer_and_product_features(Path("data/raw"), Path("feature_repo/data"))
+    else:
+        summary = build_customer_and_product_features(Path("data/raw"), Path("feature_repo/data"))
     print("Feature build:", summary)
     feast_summary = apply_materialize_and_verify_feast(Path("feature_repo"))
     print("Feast verification:", feast_summary)
