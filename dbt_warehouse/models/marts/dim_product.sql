@@ -10,5 +10,5 @@ SELECT
     ROUND(
         (CAST(unit_price AS NUMERIC) - CAST(unit_cost AS NUMERIC)) / NULLIF(CAST(unit_price AS NUMERIC), 0),
         4
-    ) AS standard_margin_pct
+    ) AS merchandise_share_pct
 FROM {{ source('raw_retail', 'products') }}
