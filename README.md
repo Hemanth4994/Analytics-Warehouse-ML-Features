@@ -18,7 +18,7 @@ A full-scale retail analytics warehouse and reusable ML feature platform running
 - **Feast ML Features:** `95,420` customer RFM rows and `32,951` product velocity rows materialized to SQLite online store (`58.25 ms` online batch lookup).
 - **Automated Tests:** `5/5` `unittest` cases passing (`$env:PYTHONPATH="."; python -m unittest discover -v tests`).
 
-Olist has no customer change feed, so SCD2 history is derived from changes in city, zip and an order-count loyalty tier across each customer's orders; the snapshot is replayed in passes and rebuilt on every run.
+Olist has no customer change feed, so SCD2 history is derived from changes in city, zip and an order-count loyalty tier across each customer's orders; the snapshot is replayed in passes and rebuilt on every run. The semantic metric and column names `gross_margin`, `gross_margin_pct`, and the Feast feature `avg_margin_pct` keep their original names for compatibility with existing queries and downstream consumers, while their labels reflect merchandise value (excl. freight) and merchandise share of revenue.
 
 See [docs/MODEL_DOCUMENTATION.md](docs/MODEL_DOCUMENTATION.md) for data definitions and freight vs. merchandise value accounting, and [docs/TEST_AND_PERFORMANCE_RESULTS.md](docs/TEST_AND_PERFORMANCE_RESULTS.md) for measured runtimes and benchmarks.
 
