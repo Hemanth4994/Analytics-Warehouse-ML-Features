@@ -6,7 +6,7 @@
 - **Covered Scenarios:**
   1. `test_olist_loader_conforms_tables_and_scd2_history` — Verified Kaggle Olist CSV conforming, Brazilian macro-region mapping, Portuguese→English + `uncategorized` product mapping, merchandise value (item price total) vs. freight accounting, and same-second split-checkout coalescing.
   2. `test_scd2_point_in_time_join_and_metabase_sql_execution` — Verified DuckDB star-schema Type 2 SCD point-in-time joins (`valid_from <= sale_timestamp < valid_to`) and live execution of both Metabase SQL scripts.
-  3. `test_semantic_kpis_and_feature_parquet_build` — Verified reusable semantic KPI computation and offline feature Parquet table generation (`customer_features.parquet` and `product_features.parquet`, without calling Feast).
+  3. `test_semantic_kpis_and_feature_parquet` — Verified reusable semantic KPI computation and offline feature Parquet table generation (`customer_features.parquet` and `product_features.parquet`, without calling Feast).
   4. `test_type2_scd_preserves_history_and_current_flag` — Verified historical and active (`Platinum`) customer versions, `valid_from`/`valid_to` boundaries, and active-row uniqueness.
   5. `test_yaml_and_json_configs_valid` — Verified syntax validity of `docker-compose.yml`, dbt warehouse/semantic configs, Feast `feature_store.yaml`, Airbyte JSON specs, and Metabase dashboard spec.
 

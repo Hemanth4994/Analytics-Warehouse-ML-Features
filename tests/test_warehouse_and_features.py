@@ -97,7 +97,7 @@ class TestDE04WarehouseAndFeatures(unittest.TestCase):
             self.assertEqual(c1.iloc[1]["loyalty_tier"], "Platinum")
             self.assertEqual(int(scd["is_current"].sum()), 50)
 
-    def test_semantic_kpis_and_feature_parquet_build(self):
+    def test_semantic_kpis_and_feature_parquet(self):
         with tempfile.TemporaryDirectory() as td:
             raw_dir = Path(td) / "raw"
             out_dir = Path(td) / "feast"

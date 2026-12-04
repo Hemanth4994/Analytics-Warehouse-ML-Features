@@ -1,0 +1,13 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env: { PYTHONPATH: ., DBT_TARGET: duckdb, DAGSTER_HOME: /tmp/dagster }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -v tests
+      - run: mkdir -p $DAGSTER_HOME && dagster asset materialize --select "raw_retail_tables,dbt_star_schema,feast_ml_features" -m dagster_project.definitions -d .
