@@ -66,6 +66,7 @@ metrics:
       measure: total_revenue
   - name: gross_margin
     label: "Merchandise Value (excl. freight)"
+    description: "Item price total (merchandise value excl. freight) for Olist; revenue minus wholesale cost for synthetic."
     type: simple
     type_params:
       measure: total_gross_margin
