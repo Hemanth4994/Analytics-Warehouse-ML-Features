@@ -40,5 +40,5 @@ $env:PYTHONPATH="."; python -m unittest discover -v tests
 
 ## Config only, not run here
 - `airbyte/` (`source_olist_csv.json`, `destination_bigquery.json`, `connection_config.json`) — declarative Airbyte sync specs; local runs load CSVs directly via `src/data/load_olist_data.py` and `src/data/warehouse_loader.py`.
-- `metabase/dashboard_executive_sales.json` — declarative dashboard card spec; the SQL cards themselves live in `metabase/queries/` and were tested locally on DuckDB and PostgreSQL.
+- `metabase/dashboard_executive_sales.json` — declarative dashboard card spec; the SQL cards themselves live in `metabase/queries/` and were executed against PostgreSQL and DuckDB.
 - `dbt_warehouse/profiles.yml` (`bigquery` target) — BigQuery service-account output configuration; local execution ran against the `local` (PostgreSQL) and `duckdb` targets.
