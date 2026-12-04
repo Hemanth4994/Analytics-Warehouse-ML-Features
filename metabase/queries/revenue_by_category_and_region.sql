@@ -1,4 +1,4 @@
--- Metabase Card 2: Revenue & Margin by Product Category and Store Region
+-- Metabase Card 2: Revenue & Merchandise Value (excl. freight) by Product Category and Store Region
 SELECT
     s.region,
     p.category,

@@ -97,7 +97,7 @@ class TestDE04WarehouseAndFeatures(unittest.TestCase):
             self.assertEqual(c1.iloc[1]["loyalty_tier"], "Platinum")
             self.assertEqual(int(scd["is_current"].sum()), 50)
 
-    def test_semantic_kpis_and_feast_materialization(self):
+    def test_semantic_kpis_and_feature_parquet_build(self):
         with tempfile.TemporaryDirectory() as td:
             raw_dir = Path(td) / "raw"
             out_dir = Path(td) / "feast"
@@ -137,7 +137,7 @@ class TestDE04WarehouseAndFeatures(unittest.TestCase):
             self.assertEqual(prods.loc["prod_2", "category"], "pc_gamer")
             self.assertEqual(prods.loc["prod_3", "category"], "uncategorized")
 
-            # Verify honest freight-adjusted margin math
+            # Verify merchandise value (item price total) and freight accounting
             sales = pd.read_csv(raw_dir / "sales.csv")
             self.assertAlmostEqual(float(sales["revenue"].sum()), 525.0, places=2)
             self.assertAlmostEqual(float(sales["cost"].sum()), 75.0, places=2)

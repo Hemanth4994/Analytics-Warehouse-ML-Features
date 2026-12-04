@@ -29,12 +29,6 @@ services:
       warehouse-postgres:
         condition: service_healthy
 
-  redis-online-store:
-    image: redis:7-alpine
-    container_name: de04-feast-redis
-    ports:
-      - "${REDIS_PORT:-6380}:6379"
-
 volumes:
   metabase_data:
   warehouse_pgdata:

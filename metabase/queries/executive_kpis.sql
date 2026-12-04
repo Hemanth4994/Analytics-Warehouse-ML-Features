@@ -1,4 +1,4 @@
--- Metabase Card 1: Executive Revenue, Net Merchandise Margin After Freight %, and Repeat Customer Rate
+-- Metabase Card 1: Executive Revenue, Merchandise Share of Revenue %, and Repeat Customer Rate
 WITH customer_orders AS (
     SELECT
         customer_id,

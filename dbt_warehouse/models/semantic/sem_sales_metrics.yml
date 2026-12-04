@@ -45,7 +45,7 @@ semantic_models:
         agg: sum
         expr: cost
       - name: total_gross_margin
-        description: "Net merchandise value after freight (price) for Olist; revenue minus wholesale cost for synthetic."
+        description: "Item price total (merchandise value excl. freight) for Olist; revenue minus wholesale cost for synthetic."
         agg: sum
         expr: gross_margin
       - name: distinct_customers
@@ -65,7 +65,7 @@ metrics:
     type_params:
       measure: total_revenue
   - name: gross_margin
-    label: "Net Merchandise Margin After Freight"
+    label: "Merchandise Value (excl. freight)"
     type: simple
     type_params:
       measure: total_gross_margin
@@ -80,8 +80,8 @@ metrics:
     type_params:
       measure: repeat_customers
   - name: gross_margin_pct
-    label: "Net Margin After Freight %"
-    description: "Net merchandise value after observed freight cost divided by total revenue."
+    label: "Merchandise Share of Revenue %"
+    description: "Item price total (merchandise value excl. freight) divided by total revenue."
     type: ratio
     type_params:
       numerator: gross_margin

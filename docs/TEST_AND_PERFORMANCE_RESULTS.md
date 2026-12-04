@@ -2,11 +2,11 @@
 
 ## 1. Automated Unit Test Verification (`python -m unittest discover -v tests`)
 - **Total Tests Executed:** 5
-- **Passed:** 5 / 5 (`OK` in `1.472s`)
+- **Passed:** 5 / 5 (`OK`)
 - **Covered Scenarios:**
-  1. `test_olist_loader_conforms_tables_and_scd2_history` — Verified Kaggle Olist CSV conforming, Brazilian macro-region mapping, Portuguese→English + `uncategorized` product mapping, honest freight-adjusted margin math, and same-second split-checkout coalescing.
+  1. `test_olist_loader_conforms_tables_and_scd2_history` — Verified Kaggle Olist CSV conforming, Brazilian macro-region mapping, Portuguese→English + `uncategorized` product mapping, merchandise value (item price total) vs. freight accounting, and same-second split-checkout coalescing.
   2. `test_scd2_point_in_time_join_and_metabase_sql_execution` — Verified DuckDB star-schema Type 2 SCD point-in-time joins (`valid_from <= sale_timestamp < valid_to`) and live execution of both Metabase SQL scripts.
-  3. `test_semantic_kpis_and_feast_materialization` — Verified reusable semantic KPI computation and Feast offline Parquet generation.
+  3. `test_semantic_kpis_and_feature_parquet_build` — Verified reusable semantic KPI computation and offline feature Parquet table generation (`customer_features.parquet` and `product_features.parquet`, without calling Feast).
   4. `test_type2_scd_preserves_history_and_current_flag` — Verified historical and active (`Platinum`) customer versions, `valid_from`/`valid_to` boundaries, and active-row uniqueness.
   5. `test_yaml_and_json_configs_valid` — Verified syntax validity of `docker-compose.yml`, dbt warehouse/semantic configs, Feast `feature_store.yaml`, Airbyte JSON specs, and Metabase dashboard spec.
 
@@ -21,13 +21,13 @@
   - **SCD Type 2 Fact Attribution:** `3,639` historical line items (`446,931.52` BRL) linked to closed `is_current=false` customer versions; `109,011` line items (`15,396,621.72` BRL) linked to `is_current=true` versions (`112,650` total; `0` orphan rows).
 
 ## 3. Verified Semantic KPIs & Metabase Live Query Benchmarks
-> Note: Olist lacks wholesale unit COGS, so `cost` tracks observed `freight_value` and `gross_margin_pct` measures **Net Merchandise Margin After Freight**.
+> Note: Olist lacks wholesale unit COGS, so `cost` tracks observed `freight_value`, `gross_margin` tracks **Merchandise Value (excl. freight)** (`price`), and `gross_margin_pct` measures **Merchandise Share of Revenue %** (`price / (price + freight_value)`).
 
 - **Verified Olist KPIs:**
   - Total Orders / Line Items: `98,666` orders / `112,650` line items
   - Total Revenue (`price + freight_value`): `15,843,553.24` BRL
   - Total Observed Freight Cost (`freight_value`): `2,251,909.54` BRL
-  - Total Net Margin After Freight (`price`): `13,591,643.70` BRL (`85.79%`)
+  - Merchandise Value (excl. freight, `gross_margin` column = `price`): `13,591,643.70` BRL (`85.79%` of revenue)
   - Distinct Purchasing Customers / Repeat Customers: `95,420` / `2,913` (`3.05%` repeat customer rate)
 - **Measured Query Latencies:**
   - `metabase/queries/executive_kpis.sql`: `495.92 ms` direct PostgreSQL; `647.27 ms` via live Metabase `/api/dataset` (`status=completed`, `1` row).

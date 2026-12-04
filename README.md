@@ -1,28 +1,30 @@
 # DE-04: Analytics Warehouse with ML Feature Platform
 
-A full-scale retail analytics warehouse and reusable ML feature platform running live on the **Kaggle Brazilian E-Commerce Public Dataset by Olist** (`112,650` order items across `98,666` orders, `96,096` distinct customers, `32,951` products, and `3,095` sellers), with dbt star schema + 5-pass Type 2 SCD customer history, Dagster asset orchestration, dbt MetricFlow semantic metrics, Feast offline/online feature store, and live Metabase + PostgreSQL BI dashboards.
+A full-scale retail analytics warehouse and reusable ML feature platform running live on the **Kaggle Brazilian E-Commerce Public Dataset by Olist** (`112,650` order items across `98,666` orders, `96,096` distinct customers, `32,951` products, and `3,095` sellers), with dbt star schema + 5-pass Type 2 SCD customer history, Dagster asset orchestration, dbt MetricFlow semantic metrics, Feast offline/online feature store, and Metabase-ready SQL queries, tested on DuckDB.
 
 ## Tech Stack
-- **Ingestion:** Kaggle Olist CSV loader (`src/data/load_olist_data.py`) + Airbyte sync specs (`airbyte/`) + PostgreSQL `COPY` / DuckDB loader (`src/data/warehouse_loader.py`)
+- **Ingestion:** Kaggle Olist CSV loader (`src/data/load_olist_data.py`) + PostgreSQL `COPY` / DuckDB loader (`src/data/warehouse_loader.py`)
 - **Warehouse & Modeling:** PostgreSQL (`de04-warehouse-postgres`), embedded DuckDB, or BigQuery + dbt (`dbt_warehouse/`: `fact_sales`, `dim_customer` via Type 2 SCD `snap_customers`, `dim_product`, `dim_store`, `dim_date`, `metricflow_time_spine`)
 - **Orchestration:** Dagster Software-Defined Assets (`raw_retail_tables` → `dbt_star_schema` → `feast_ml_features`) & daily cron schedule (`dagster_project/`)
 - **Semantic Layer:** dbt MetricFlow Semantic Models (`sem_sales_metrics.yml`: `revenue`, `gross_margin_pct`, `repeat_customer_rate`)
-- **ML Feature Store:** Feast (`feature_repo/`: Offline Parquet + Online SQLite + Redis service)
+- **ML Feature Store:** Feast (`feature_repo/`: Offline Parquet + Online SQLite)
 - **BI & Visualization:** Metabase (`http://localhost:3000`) + Docker Compose (`docker-compose.yml`, `metabase/queries/`)
 
 ## Verified Olist Live Results
 - **Star Schema & SCD Type 2:** `112,650` `fact_sales` rows (`3,639` historical + `109,011` current SCD2 point-in-time joins), `99,075` `dim_customer` versions (`96,096` active + `2,979` historical), `32,951` `dim_product`, `3,095` `dim_store`, `616` `dim_date` — **19/19 dbt tests passing**.
-- **Executive KPIs:** `15,843,553.24` BRL total revenue (`price + freight_value`), `2,251,909.54` BRL observed freight cost, `13,591,643.70` BRL net merchandise margin after freight (`85.79%`), `3.05%` repeat customer rate (`2,913 / 95,420`).
+- **Executive KPIs:** `15,843,553.24` BRL total revenue (`price + freight_value`), `2,251,909.54` BRL observed freight cost, `13,591,643.70` BRL merchandise value (excl. freight) = 85.79% of revenue, `3.05%` repeat customer rate (`2,913 / 95,420`).
 - **Feast ML Features:** `95,420` customer RFM rows and `32,951` product velocity rows materialized to SQLite online store (`58.25 ms` online batch lookup).
-- **Automated Tests:** `5/5` `unittest` cases passing in `1.472s`.
+- **Automated Tests:** `5/5` `unittest` cases passing (`python -m unittest discover -v tests`).
 
-See [docs/MODEL_DOCUMENTATION.md](docs/MODEL_DOCUMENTATION.md) for data definitions and honest freight/margin methodology, and [docs/TEST_AND_PERFORMANCE_RESULTS.md](docs/TEST_AND_PERFORMANCE_RESULTS.md) for measured runtimes and benchmarks.
+Olist has no customer change feed, so SCD2 history is derived from city, zip and order-count tier across orders. The snapshot is replayed in passes and rebuilt on every run.
+
+See [docs/MODEL_DOCUMENTATION.md](docs/MODEL_DOCUMENTATION.md) for data definitions and freight vs. merchandise value accounting, and [docs/TEST_AND_PERFORMANCE_RESULTS.md](docs/TEST_AND_PERFORMANCE_RESULTS.md) for measured runtimes and benchmarks.
 
 ## Quick Start
 ```bash
 cp .env.example .env
 # Place Kaggle Olist CSVs in data/raw/ (gitignored)
-docker compose up -d                      # Start PostgreSQL warehouse (:5435), Metabase (:3000), Redis (:6380)
+docker compose up -d                      # Start PostgreSQL warehouse (:5435) and Metabase (:3000)
 python -m src.data.load_olist_data        # Conform Kaggle Olist CSVs with SCD2 customer history
 python -m src.data.warehouse_loader       # Load raw_retail tables into PostgreSQL
 python -m src.data.dbt_runner             # Replay 5-pass dbt snapshot + dbt run + dbt test
@@ -31,3 +33,8 @@ python -m src.features.build_and_materialize_features  # Build Parquet + Feast a
 dagster asset materialize --select "raw_retail_tables,dbt_star_schema,feast_ml_features" -m dagster_project.definitions -d .
 PYTHONPATH=. python -m unittest discover -v tests
 ```
+
+## Config only, not run
+- `airbyte/` (`source_olist_csv.json`, `destination_bigquery.json`, `connection_config.json`) — declarative Airbyte sync specs; local runs load CSVs directly via `src/data/load_olist_data.py` and `src/data/warehouse_loader.py`.
+- `metabase/dashboard_executive_sales.json` — declarative dashboard card spec; the SQL cards themselves live in `metabase/queries/` and were executed against PostgreSQL, DuckDB, and Metabase `/api/dataset`.
+- `dbt_warehouse/profiles.yml` (`bigquery` target) — BigQuery service-account output configuration; local execution ran against the `local` (PostgreSQL) and `duckdb` targets.
