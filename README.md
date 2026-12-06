@@ -1,6 +1,6 @@
 ![ci](https://github.com/Hemanth4994/analytics-warehouse-ml-features/actions/workflows/ci.yml/badge.svg)
 
-# DE-04: Analytics Warehouse with ML Feature Platform
+# Analytics Warehouse with ML Feature Platform
 
 A full-scale retail analytics warehouse and reusable ML feature platform running live on the **Kaggle Brazilian E-Commerce Public Dataset by Olist** (`112,650` order items across `98,666` orders, `96,096` distinct customers, `32,951` products, and `3,095` sellers), with dbt star schema + 5-pass Type 2 SCD customer history, Dagster asset orchestration, dbt MetricFlow semantic metrics, Feast offline/online feature store, and Metabase-ready SQL queries, tested on DuckDB.
 
