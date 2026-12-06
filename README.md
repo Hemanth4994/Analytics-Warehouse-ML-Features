@@ -6,7 +6,7 @@ A full-scale retail analytics warehouse and reusable ML feature platform running
 
 ## Tech Stack
 - **Ingestion:** Kaggle Olist CSV loader (`src/data/load_olist_data.py`) + PostgreSQL `COPY` / DuckDB loader (`src/data/warehouse_loader.py`)
-- **Warehouse & Modeling:** PostgreSQL (`de04-warehouse-postgres`), embedded DuckDB, or BigQuery + dbt (`dbt_warehouse/`: `fact_sales`, `dim_customer` via Type 2 SCD `snap_customers`, `dim_product`, `dim_store`, `dim_date`, `metricflow_time_spine`)
+- **Warehouse & Modeling:** PostgreSQL (`de04-warehouse-postgres`) or embedded DuckDB + dbt (both run here; a BigQuery target is config only, not run) (`dbt_warehouse/`: `fact_sales`, `dim_customer` via Type 2 SCD `snap_customers`, `dim_product`, `dim_store`, `dim_date`, `metricflow_time_spine`)
 - **Orchestration:** Dagster Software-Defined Assets (`raw_retail_tables` → `dbt_star_schema` → `feast_ml_features`) & daily cron schedule (`dagster_project/`)
 - **Semantic Layer:** dbt MetricFlow Semantic Models (`sem_sales_metrics.yml`: `revenue`, `gross_margin_pct` [merchandise share of revenue], `repeat_customer_rate`)
 - **ML Feature Store:** Feast (`feature_repo/`: Offline Parquet sourced from dbt `fact_sales` & `dim_customer` + Online SQLite)
