@@ -38,8 +38,8 @@ dagster asset materialize --select "raw_retail_tables,dbt_star_schema,feast_ml_f
 $env:PYTHONPATH="."; python -m unittest discover -v tests
 ```
 
-## Config only, not run here
-- `airbyte/` (`source_olist_csv.json`, `destination_bigquery.json`, `connection_config.json`) — declarative Airbyte sync specs; local runs load CSVs directly via `src/data/load_olist_data.py` and `src/data/warehouse_loader.py`.
-- `metabase/queries/` — two SQL queries, executed against PostgreSQL, DuckDB and a live local Metabase `v0.50.20` container (`POST /api/dataset`, `647.27 ms` and `437.10 ms`).
-- `metabase/dashboard_executive_sales.json` — static declarative dashboard spec (not imported by an automated loader).
-- `dbt_warehouse/profiles.yml` (`bigquery` target) — BigQuery service-account output configuration; local execution ran against the `local` (PostgreSQL) and `duckdb` targets.
+## Config files: what ran and what did not
+- Not run: `airbyte/` (`source_olist_csv.json`, `destination_bigquery.json`, `connection_config.json`) — declarative Airbyte sync specs; local runs load CSVs directly via `src/data/load_olist_data.py` and `src/data/warehouse_loader.py`.
+- Run: `metabase/queries/` — two SQL queries, executed against PostgreSQL, DuckDB and a live local Metabase `v0.50.20` container (`POST /api/dataset`, `647.27 ms` and `437.10 ms`).
+- Not imported: `metabase/dashboard_executive_sales.json` — static declarative dashboard spec (not imported by an automated loader).
+- Not run: `dbt_warehouse/profiles.yml` (`bigquery` target) — BigQuery service-account output configuration; local execution ran against the `local` (PostgreSQL) and `duckdb` targets.
